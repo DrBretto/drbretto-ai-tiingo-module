@@ -1,0 +1,44 @@
+ticker,role,category,notes
+NUGT,target,leveraged_gold_miners,+2x gold miners ETF
+JDST,target,leveraged_junior_gold_miners,-2x junior gold miners ETF
+GDX,predictor,gold_miners,Unleveraged gold miners ETF
+GDXJ,predictor,junior_gold_miners,Unleveraged junior gold miners ETF
+GLD,predictor,gold_proxy,SPDR Gold Trust
+IAU,predictor,gold_proxy,iShares Gold Trust
+UUP,predictor,usd_index,Invesco DB US Dollar Index Bullish Fund (DXY proxy)
+UDN,predictor,usd_index,Invesco DB US Dollar Index Bearish Fund (DXY proxy)
+SPY,predictor,broad_equity,S&P 500 ETF
+TLT,predictor,bonds,20+ Year Treasury Bond ETF
+IEF,predictor,bonds,7-10 Year Treasury Bond ETF
+SHY,predictor,bonds,1-3 Year Treasury Bond ETF
+TIP,predictor,bonds,TIPS ETF
+DBC,predictor,commodities,Broad commodity basket ETF
+USO,predictor,commodities,Crude oil ETF
+CPER,predictor,commodities,Copper ETF
+SLV,predictor,silver_proxy,Silver ETF
+SIL,predictor,silver_miners,Global silver miners ETF
+HYG,predictor,credit,High yield corporate bonds ETF
+LQD,predictor,credit,Investment grade corporate bonds ETF
+VIXY,predictor,volatility,Short-term VIX futures ETF
+DUST,future_candidate,leveraged_gold_miners,-2x gold miners ETF
+JNUG,future_candidate,leveraged_junior_gold_miners,+2x junior gold miners ETF
+SPXL,future_candidate,leveraged_broad_equity,+3x S&P 500 ETF
+SPXS,future_candidate,leveraged_broad_equity,-3x S&P 500 ETF
+TQQQ,future_candidate,leveraged_nasdaq,+3x NASDAQ 100 ETF
+SQQQ,future_candidate,leveraged_nasdaq,-3x NASDAQ 100 ETF
+SOXL,future_candidate,leveraged_semiconductors,+3x semiconductor ETF
+SOXS,future_candidate,leveraged_semiconductors,-3x semiconductor ETF
+LABU,future_candidate,leveraged_biotech,+3x biotech ETF
+LABD,future_candidate,leveraged_biotech,-3x biotech ETF
+UCO,future_candidate,leveraged_oil,+2x crude oil ETF
+SCO,future_candidate,leveraged_oil,-2x crude oil ETF
+BOIL,future_candidate,leveraged_natgas,+2x natural gas ETF
+KOLD,future_candidate,leveraged_natgas,-2x natural gas ETF
+GUSH,future_candidate,leveraged_oil_gas,+3x oil & gas exploration ETF
+DRIP,future_candidate,leveraged_oil_gas,-3x oil & gas exploration ETF
+TMF,future_candidate,leveraged_bonds,+3x long-term Treasury ETF
+TMV,future_candidate,leveraged_bonds,-3x long-term Treasury ETF
+TNA,future_candidate,leveraged_small_caps,+3x Russell 2000 ETF
+TZA,future_candidate,leveraged_small_caps,-3x Russell 2000 ETF
+YINN,future_candidate,leveraged_china,+3x China large-cap ETF
+YANG,future_candidate,leveraged_china,-3x China large-cap ETF 

@@ -67,6 +67,11 @@ Parameters:
     Description: Handler entrypoint for the function
     Default: index.handler
 
+  BackfillStartDate:
+    Type: String
+    Description: Default backfill start date (YYYY-MM-DD)
+    Default: 2010-01-01
+
 Resources:
   # Lambda function for the module
   ModuleFunction:
@@ -83,12 +88,25 @@ Resources:
           MODULE_NAME: !Ref ModuleName
           ENVIRONMENT: !Ref Environment
           SHARED_DATA_BUCKET: !Ref SharedDataBucketName
+          BACKFILL_START_DATE: !Ref BackfillStartDate
       Events:
         ApiEvent:
           Type: Api
           Properties:
             Path: /{proxy+}
             Method: ANY
+        DailySchedule:
+          Type: Schedule
+          Properties:
+            Description: Daily Tiingo 15min update
+            Schedule: cron(5 0 * * ? *) # 00:05 UTC daily
+            Input: '{"mode":"daily"}'
+        HourlyBackfill:
+          Type: Schedule
+          Properties:
+            Description: Hourly backfill batch progression
+            Schedule: cron(10 * * * ? *) # at minute 10 each hour
+            Input: '{"mode":"backfill","params":{"months_per_batch":6}}'
       Policies:
         - Version: "2012-10-17"
           Statement:
@@ -100,6 +118,11 @@ Resources:
               Resource:
                 - !Sub arn:aws:s3:::${SharedDataBucketName}
                 - !Sub arn:aws:s3:::${SharedDataBucketName}/*
+            - Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource:
+                - !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:/drbretto-ai/${Environment}/${ModuleName}/secrets/tiingo_api_key-*
 
   # CloudWatch Log Group
   ModuleLogGroup:

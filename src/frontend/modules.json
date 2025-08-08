@@ -1,0 +1,27 @@
+[
+  {
+    "name": "my-pipeline",
+    "category": "ml-model",
+    "visibility": "private",
+    "tags": ["nlp", "demo"],
+    "status": "healthy",
+    "lastUpdated": "3m ago",
+    "dataSize": "45.2 MB",
+    "description": "My model or pipeline summary for the focused view.",
+    "metrics": { "accuracy": "91.8%", "latency_ms": 32 },
+    "detailUrl": "https://example.com/my-dashboard"
+  },
+  {
+    "name": "tiingo-pipeline",
+    "category": "other",
+    "visibility": "private",
+    "tags": ["data-pipeline", "tiingo", "markets"],
+    "status": "unknown",
+    "lastUpdated": "--",
+    "description": "Ingests 15-minute bars from Tiingo into the shared data lake.",
+    "s3Prefix": "modules/tiingo-pipeline/",
+    "entry": "api",
+    "apiBaseUrl": "",
+    "metrics": {}
+  }
+]

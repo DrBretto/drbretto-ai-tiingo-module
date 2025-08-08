@@ -214,7 +214,18 @@ print_status "Using shared data bucket: $SHARED_BUCKET"
 print_status "Building SAM application..."
 sam build \
     --template-file "$TEMPLATE_FILE" \
-    --profile "$AWS_PROFILE"
+    --use-container \
+    --parameter-overrides \
+        ModuleName="$MODULE_NAME" \
+        RuntimeEnvironment="$RUNTIME_ENVIRONMENT" \
+        MemorySize="$MEMORY_SIZE" \
+        Timeout="$TIMEOUT" \
+        Environment="$ENVIRONMENT" \
+        SharedDataBucketName="$SHARED_BUCKET" \
+        ModuleCodeUri="$SOURCE_DIR_ABS" \
+        ModuleHandler="$HANDLER" \
+    --profile "$AWS_PROFILE" \
+    --region "$AWS_REGION"
 
 if [ $? -ne 0 ]; then
     print_error "SAM build failed"
@@ -223,8 +234,9 @@ fi
 
 # Deploy the SAM application
 print_status "Deploying module with SAM..."
+BUILT_TEMPLATE=".aws-sam/build/template.yaml"
 sam deploy \
-    --template-file "$TEMPLATE_FILE" \
+    --template-file "$BUILT_TEMPLATE" \
     --stack-name "$STACK_NAME" \
     --parameter-overrides \
         ModuleName="$MODULE_NAME" \
@@ -237,6 +249,9 @@ sam deploy \
         ModuleHandler="$HANDLER" \
     --capabilities CAPABILITY_IAM \
     --no-confirm-changeset \
+    --resolve-s3 \
+    --s3-prefix "sam-artifacts/${MODULE_NAME}" \
+    --no-fail-on-empty-changeset \
     --profile "$AWS_PROFILE" \
     --region "$AWS_REGION"
 

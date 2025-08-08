@@ -1,7 +1,7 @@
 {
-  "name": "drbretto-ai-template",
+  "name": "drbretto-ai-tiingo-pipeline",
   "version": "1.0.0",
-  "description": "A foundational template for drbretto.ai projects, including React frontends and AI/ML modules.",
+  "description": "drbretto.ai Tiingo data pipeline module (15-min bars + daily/backfill + frontend views)",
   "author": "drbretto",
   "license": "MIT",
   "scripts": {
@@ -11,8 +11,12 @@
     "prepare": "husky install"
   },
   "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^8.39.0",
+    "@typescript-eslint/parser": "^8.39.0",
     "eslint": "^9.30.1",
     "eslint-config-prettier": "^10.1.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
     "husky": "^9.1.7",
     "jest": "^30.0.4",
     "lint-staged": "^16.1.2",
