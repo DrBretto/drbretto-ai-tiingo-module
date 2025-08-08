@@ -207,7 +207,7 @@ if ! aws sts get-caller-identity --profile "$AWS_PROFILE" &> /dev/null; then
 fi
 
 # Shared data bucket name (derived convention)
-SHARED_BUCKET="drbretto-ai-${ENVIRONMENT}-shared-data"
+SHARED_BUCKET="drbretto-ai-${ENVIRONMENT}-datalake"
 print_status "Using shared data bucket: $SHARED_BUCKET"
 
 # Build the SAM application

@@ -1,4 +1,4 @@
-AWSTemplateFormatVersion: '2010-09-09'
+AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: SAM template for drbretto.ai shared storage resources
 
@@ -16,7 +16,7 @@ Resources:
   SharedDataBucket:
     Type: AWS::S3::Bucket
     Properties:
-      BucketName: !Sub drbretto-ai-${Environment}-shared-data
+      BucketName: !Sub drbretto-ai-${Environment}-datalake
       VersioningConfiguration:
         Status: Enabled
       LifecycleConfiguration:
@@ -80,7 +80,7 @@ Resources:
     Properties:
       Bucket: !Ref LogsBucket
       PolicyDocument:
-        Version: '2012-10-17'
+        Version: "2012-10-17"
         Statement:
           - Sid: AllowLogDelivery
             Effect: Allow

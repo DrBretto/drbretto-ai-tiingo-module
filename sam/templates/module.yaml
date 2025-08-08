@@ -1,4 +1,4 @@
-AWSTemplateFormatVersion: '2010-09-09'
+AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: SAM template for drbretto.ai module deployment
 
@@ -30,7 +30,22 @@ Parameters:
     Type: Number
     Description: Memory allocation for the Lambda function (MB)
     Default: 1024
-    AllowedValues: [128, 256, 512, 1024, 2048, 3072, 4096, 5120, 6144, 7168, 8192, 9216, 10240]
+    AllowedValues:
+      [
+        128,
+        256,
+        512,
+        1024,
+        2048,
+        3072,
+        4096,
+        5120,
+        6144,
+        7168,
+        8192,
+        9216,
+        10240,
+      ]
 
   Timeout:
     Type: Number
@@ -40,7 +55,7 @@ Parameters:
 
   SharedDataBucketName:
     Type: String
-    Description: Name of the shared data lake bucket (e.g., drbretto-ai-dev-shared-data)
+    Description: Name of the shared data lake bucket (e.g., drbretto-ai-dev-datalake)
 
   ModuleCodeUri:
     Type: String
@@ -75,7 +90,7 @@ Resources:
             Path: /{proxy+}
             Method: ANY
       Policies:
-        - Version: '2012-10-17'
+        - Version: "2012-10-17"
           Statement:
             - Effect: Allow
               Action:
