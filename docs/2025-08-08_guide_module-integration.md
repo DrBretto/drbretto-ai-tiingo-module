@@ -32,7 +32,7 @@ graph TD
 
 To ensure consistency, maintainability, and optimal integration, module developers should adhere to the following guidelines:
 
-*   **Independent Deployment:** Modules should be designed to be deployable as standalone units (e.g., separate AWS Lambda functions, distinct S3 buckets for static assets).
+*   **Independent Deployment:** Modules should be designed to be deployable as standalone units (e.g., separate AWS Lambda functions).
 *   **API-First Approach:** If a module provides backend functionality, it should expose a clear, versioned API.
 *   **Frontend Framework Compatibility:** Frontend modules should ideally be built using the same or compatible frontend framework (e.g., React) as the main application to facilitate seamless integration and shared component libraries.
 *   **Naming Conventions:** Follow the `rules/std-naming-conventions.md` for all code, resources, and documentation within the module.
@@ -57,9 +57,9 @@ To ensure consistency, maintainability, and optimal integration, module develope
 
 Modules often need to access shared resources, such as datasets, model artifacts, or static assets, stored in AWS S3.
 
-*   **Dedicated S3 Bucket:** A central S3 bucket (e.g., `drbretto-ai-shared-resources`) will be used for shared assets.
-*   **IAM Roles and Policies:** Modules should be granted appropriate IAM roles and policies that provide least-privilege access to specific S3 paths or objects within the shared bucket.
-*   **AWS SDK:** Modules should use the AWS SDK (e.g., `boto3` for Python, `aws-sdk-js` for Node.js) to interact with S3.
+*   **Central S3 Bucket:** A single bucket per environment is used for shared assets, e.g., `drbretto-ai-[env]-shared-data`.
+*   **IAM Roles and Policies:** Modules should be granted appropriate IAM roles and policies that provide least-privilege access. Start with bucket-level access; later, restrict to prefixes such as `modules/[module-name]/`.
+*   **AWS SDK:** Modules should use the AWS SDK (e.g., `boto3` for Python, `aws-sdk` for Node.js) to interact with S3.
 
 ### S3 Access Flow
 
@@ -105,3 +105,4 @@ graph TD
     F -->|Props/Events| FM[Frontend Module];
     MB -->|WebSockets/SSE| F;
     MB -->|Internal API/SQS| MB2[Other Module Backend];
+```

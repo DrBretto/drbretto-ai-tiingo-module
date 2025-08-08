@@ -6,7 +6,15 @@ Parameters:
   ModuleName:
     Type: String
     Description: Name of the AI/ML module
-  
+
+  Environment:
+    Type: String
+    Description: Environment (e.g., dev, prod)
+    Default: dev
+    AllowedValues:
+      - dev
+      - prod
+
   RuntimeEnvironment:
     Type: String
     Description: Runtime environment for the module
@@ -30,6 +38,20 @@ Parameters:
     Default: 30
     MaxValue: 900
 
+  SharedDataBucketName:
+    Type: String
+    Description: Name of the shared data lake bucket (e.g., drbretto-ai-dev-shared-data)
+
+  ModuleCodeUri:
+    Type: String
+    Description: Code location for the function (absolute/relative path or S3 URI)
+    Default: ../src/
+
+  ModuleHandler:
+    Type: String
+    Description: Handler entrypoint for the function
+    Default: index.handler
+
 Resources:
   # Lambda function for the module
   ModuleFunction:
@@ -37,13 +59,15 @@ Resources:
     Properties:
       FunctionName: !Sub drbretto-ai-${ModuleName}
       Runtime: !Ref RuntimeEnvironment
-      Handler: index.handler
-      CodeUri: ../src/
+      Handler: !Ref ModuleHandler
+      CodeUri: !Ref ModuleCodeUri
       MemorySize: !Ref MemorySize
       Timeout: !Ref Timeout
       Environment:
         Variables:
           MODULE_NAME: !Ref ModuleName
+          ENVIRONMENT: !Ref Environment
+          SHARED_DATA_BUCKET: !Ref SharedDataBucketName
       Events:
         ApiEvent:
           Type: Api
@@ -51,23 +75,16 @@ Resources:
             Path: /{proxy+}
             Method: ANY
       Policies:
-        - S3ReadPolicy:
-            BucketName: !Sub drbretto-ai-${ModuleName}-data
-        - CloudWatchLogsFullAccess
-
-  # S3 bucket for module data and artifacts
-  ModuleDataBucket:
-    Type: AWS::S3::Bucket
-    Properties:
-      BucketName: !Sub drbretto-ai-${ModuleName}-data
-      VersioningConfiguration:
-        Status: Enabled
-      LifecycleConfiguration:
-        Rules:
-          - Id: DeleteOldVersions
-            Status: Enabled
-            NoncurrentVersionExpiration:
-              NoncurrentDays: 90
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+                - s3:ListBucket
+              Resource:
+                - !Sub arn:aws:s3:::${SharedDataBucketName}
+                - !Sub arn:aws:s3:::${SharedDataBucketName}/*
 
   # CloudWatch Log Group
   ModuleLogGroup:
@@ -84,7 +101,3 @@ Outputs:
   FunctionArn:
     Description: ARN of the Lambda function
     Value: !GetAtt ModuleFunction.Arn
-
-  DataBucketName:
-    Description: Name of the S3 bucket for module data
-    Value: !Ref ModuleDataBucket

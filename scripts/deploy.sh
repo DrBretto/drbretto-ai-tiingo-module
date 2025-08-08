@@ -11,6 +11,7 @@ DEPLOYMENT_TYPE=""
 AWS_PROFILE="default"
 AWS_REGION="us-east-1"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENVIRONMENT="dev"
 
 # Colors for output
 RED='\033[0;31m'
@@ -55,6 +56,7 @@ show_usage() {
     echo "  -p, --project-name    Project name (default: drbretto-ai)"
     echo "  --profile             AWS profile to use (default: default)"
     echo "  --region              AWS region (default: us-east-1)"
+    echo "  --env                 Environment (default: dev; options: dev, prod)"
     echo ""
     echo "Frontend Options:"
     echo "  --frontend-name       Frontend project name (default: main-frontend)"
@@ -66,6 +68,7 @@ show_usage() {
     echo "  --memory              Memory allocation in MB (default: 1024)"
     echo "  --timeout             Function timeout in seconds (default: 30)"
     echo "  --source-dir          Source directory for module (default: src)"
+    echo "  --handler             Lambda handler (default: index.handler)"
     echo ""
     echo "Infrastructure Options:"
     echo "  --storage             Deploy storage infrastructure"
@@ -78,10 +81,10 @@ show_usage() {
     echo "  -h, --help            Show this help message"
     echo ""
     echo "Examples:"
-    echo "  $0 infrastructure --all-infra"
+    echo "  $0 infrastructure --all-infra --env dev"
     echo "  $0 frontend --frontend-name my-app --build-dir build"
-    echo "  $0 module --module-name sentiment-analysis --runtime python3.10"
-    echo "  $0 full --frontend-name dashboard --module-name text-processor"
+    echo "  $0 module --module-name sentiment-analysis --runtime python3.10 --env dev"
+    echo "  $0 full --frontend-name dashboard --module-name text-processor --env dev"
 }
 
 # Parse command line arguments
@@ -92,6 +95,7 @@ RUNTIME="python3.9"
 MEMORY="1024"
 TIMEOUT="30"
 SOURCE_DIR="src"
+HANDLER="index.handler"
 DEPLOY_STORAGE=false
 DEPLOY_IAM=false
 DRY_RUN=false
@@ -120,6 +124,10 @@ while [[ $# -gt 0 ]]; do
             AWS_REGION="$2"
             shift 2
             ;;
+        --env)
+            ENVIRONMENT="$2"
+            shift 2
+            ;;
         --frontend-name)
             FRONTEND_NAME="$2"
             shift 2
@@ -146,6 +154,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --source-dir)
             SOURCE_DIR="$2"
+            shift 2
+            ;;
+        --handler)
+            HANDLER="$2"
             shift 2
             ;;
         --storage)
@@ -190,52 +202,53 @@ case $DEPLOYMENT_TYPE in
         show_usage
         exit 1
         ;;
+
 esac
 
 # Function to execute command with dry-run support
 execute_command() {
     local cmd="$1"
     local description="$2"
-    
+
     if [ "$DRY_RUN" = true ]; then
         print_status "[DRY-RUN] Would execute: $description"
         print_status "[DRY-RUN] Command: $cmd"
         return 0
     fi
-    
+
     print_step "$description"
     if [ "$VERBOSE" = true ]; then
         print_status "Executing: $cmd"
     fi
-    
+
     eval "$cmd"
-    
+
     if [ $? -ne 0 ]; then
         print_error "Failed: $description"
         exit 1
     fi
-    
+
     print_status "Completed: $description"
 }
 
 # Function to deploy infrastructure
 deploy_infrastructure() {
     print_header "Deploying Infrastructure"
-    
-    local infra_args="--project-name $PROJECT_NAME --profile $AWS_PROFILE --region $AWS_REGION"
-    
+
+    local infra_args="--project-name $PROJECT_NAME --env $ENVIRONMENT --profile $AWS_PROFILE --region $AWS_REGION"
+
     if [ "$DEPLOY_STORAGE" = true ]; then
         infra_args="$infra_args --storage"
     fi
-    
+
     if [ "$DEPLOY_IAM" = true ]; then
         infra_args="$infra_args --iam"
     fi
-    
+
     if [ "$DEPLOY_STORAGE" = false ] && [ "$DEPLOY_IAM" = false ]; then
         infra_args="$infra_args --all"
     fi
-    
+
     execute_command \
         "$SCRIPTS_DIR/setup-infrastructure.sh $infra_args" \
         "Setting up infrastructure components"
@@ -244,9 +257,9 @@ deploy_infrastructure() {
 # Function to deploy frontend
 deploy_frontend() {
     print_header "Deploying Frontend: $FRONTEND_NAME"
-    
+
     local frontend_args="--project-name $FRONTEND_NAME --build-dir $BUILD_DIR --profile $AWS_PROFILE --region $AWS_REGION"
-    
+
     execute_command \
         "$SCRIPTS_DIR/deploy-frontend.sh $frontend_args" \
         "Deploying frontend application"
@@ -258,11 +271,11 @@ deploy_module() {
         print_error "Module name is required for module deployment"
         exit 1
     fi
-    
+
     print_header "Deploying Module: $MODULE_NAME"
-    
-    local module_args="--module-name $MODULE_NAME --runtime $RUNTIME --memory $MEMORY --timeout $TIMEOUT --source-dir $SOURCE_DIR --profile $AWS_PROFILE --region $AWS_REGION"
-    
+
+    local module_args="--module-name $MODULE_NAME --runtime $RUNTIME --memory $MEMORY --timeout $TIMEOUT --source-dir $SOURCE_DIR --handler $HANDLER --env $ENVIRONMENT --profile $AWS_PROFILE --region $AWS_REGION"
+
     execute_command \
         "$SCRIPTS_DIR/deploy-module.sh $module_args" \
         "Deploying AI/ML module"
@@ -271,27 +284,27 @@ deploy_module() {
 # Function to validate prerequisites
 validate_prerequisites() {
     print_header "Validating Prerequisites"
-    
+
     # Check if required scripts exist
     local required_scripts=("setup-infrastructure.sh" "deploy-frontend.sh" "deploy-module.sh" "aws-utils.sh")
-    
+
     for script in "${required_scripts[@]}"; do
         if [ ! -f "$SCRIPTS_DIR/$script" ]; then
             print_error "Required script not found: $script"
             exit 1
         fi
-        
+
         if [ ! -x "$SCRIPTS_DIR/$script" ]; then
             print_warning "Making $script executable"
             chmod +x "$SCRIPTS_DIR/$script"
         fi
     done
-    
+
     # Validate AWS credentials
     execute_command \
         "$SCRIPTS_DIR/aws-utils.sh validate-credentials --profile $AWS_PROFILE --region $AWS_REGION" \
         "Validating AWS credentials"
-    
+
     print_status "Prerequisites validated successfully"
 }
 
@@ -302,16 +315,17 @@ show_deployment_summary() {
     echo "=== Configuration ==="
     echo "Deployment Type: $DEPLOYMENT_TYPE"
     echo "Project Name: $PROJECT_NAME"
+    echo "Environment: $ENVIRONMENT"
     echo "AWS Profile: $AWS_PROFILE"
     echo "AWS Region: $AWS_REGION"
-    
+
     if [ "$DEPLOYMENT_TYPE" = "frontend" ] || [ "$DEPLOYMENT_TYPE" = "full" ]; then
         echo ""
         echo "=== Frontend Configuration ==="
         echo "Frontend Name: $FRONTEND_NAME"
         echo "Build Directory: $BUILD_DIR"
     fi
-    
+
     if [ "$DEPLOYMENT_TYPE" = "module" ] || [ "$DEPLOYMENT_TYPE" = "full" ]; then
         echo ""
         echo "=== Module Configuration ==="
@@ -320,15 +334,16 @@ show_deployment_summary() {
         echo "Memory: ${MEMORY}MB"
         echo "Timeout: ${TIMEOUT}s"
         echo "Source Directory: $SOURCE_DIR"
+        echo "Handler: $HANDLER"
     fi
-    
+
     if [ "$DEPLOYMENT_TYPE" = "infrastructure" ] || [ "$DEPLOYMENT_TYPE" = "full" ]; then
         echo ""
         echo "=== Infrastructure Configuration ==="
         echo "Deploy Storage: $DEPLOY_STORAGE"
         echo "Deploy IAM: $DEPLOY_IAM"
     fi
-    
+
     echo ""
 }
 
@@ -358,15 +373,15 @@ case $DEPLOYMENT_TYPE in
         ;;
     full)
         print_header "Full Deployment - Infrastructure, Frontend, and Modules"
-        
+
         # Deploy infrastructure first
         DEPLOY_STORAGE=true
         DEPLOY_IAM=true
         deploy_infrastructure
-        
+
         # Deploy frontend
         deploy_frontend
-        
+
         # Deploy module if specified
         if [ ! -z "$MODULE_NAME" ]; then
             deploy_module
@@ -374,7 +389,7 @@ case $DEPLOYMENT_TYPE in
             print_warning "No module name specified, skipping module deployment"
         fi
         ;;
-esac
+ esac
 
 print_header "Deployment completed successfully!"
 print_status "Use 'scripts/aws-utils.sh list-stacks' to view deployed resources"

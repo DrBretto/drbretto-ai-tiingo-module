@@ -15,6 +15,8 @@ TEMPLATE_FILE="sam/templates/module.yaml"
 STACK_NAME=""
 AWS_PROFILE="default"
 AWS_REGION="us-east-1"
+ENVIRONMENT="dev"
+HANDLER="index.handler"
 
 # Colors for output
 RED='\033[0;31m'
@@ -47,8 +49,10 @@ show_usage() {
     echo "                        Options: 128, 256, 512, 1024, 2048, 3072, 4096, 5120, 6144, 7168, 8192, 9216, 10240"
     echo "  --timeout             Function timeout in seconds (default: 30, max: 900)"
     echo "  -s, --source-dir      Source directory containing module code (default: src)"
+    echo "  --handler             Lambda handler (default: index.handler)"
     echo "  -t, --template        SAM template file (default: sam/templates/module.yaml)"
     echo "  --stack-name          CloudFormation stack name (default: drbretto-ai-{module-name}-module)"
+    echo "  --env                 Environment name (default: dev; options: dev, prod)"
     echo "  --profile             AWS profile to use (default: default)"
     echo "  --region              AWS region (default: us-east-1)"
     echo "  -h, --help            Show this help message"
@@ -56,7 +60,7 @@ show_usage() {
     echo "Examples:"
     echo "  $0 --module-name sentiment-analysis"
     echo "  $0 -m image-classifier -r python3.10 --memory 2048 --timeout 60"
-    echo "  $0 -m text-processor --runtime nodejs18.x --profile personal"
+    echo "  $0 -m text-processor --runtime nodejs18.x --env dev --profile personal"
 }
 
 # Parse command line arguments
@@ -82,12 +86,20 @@ while [[ $# -gt 0 ]]; do
             SOURCE_DIR="$2"
             shift 2
             ;;
+        --handler)
+            HANDLER="$2"
+            shift 2
+            ;;
         -t|--template)
             TEMPLATE_FILE="$2"
             shift 2
             ;;
         --stack-name)
             STACK_NAME="$2"
+            shift 2
+            ;;
+        --env)
+            ENVIRONMENT="$2"
             shift 2
             ;;
         --profile)
@@ -131,6 +143,7 @@ case $RUNTIME_ENVIRONMENT in
         show_usage
         exit 1
         ;;
+
 esac
 
 # Validate memory size
@@ -142,6 +155,7 @@ case $MEMORY_SIZE in
         show_usage
         exit 1
         ;;
+
 esac
 
 # Validate timeout
@@ -154,6 +168,7 @@ print_status "Starting module deployment for: $MODULE_NAME"
 print_status "Runtime: $RUNTIME_ENVIRONMENT"
 print_status "Memory: ${MEMORY_SIZE}MB"
 print_status "Timeout: ${TIMEOUT}s"
+print_status "Environment: $ENVIRONMENT"
 print_status "Using AWS profile: $AWS_PROFILE"
 print_status "Using AWS region: $AWS_REGION"
 
@@ -162,6 +177,9 @@ if [ ! -d "$SOURCE_DIR" ]; then
     print_error "Source directory '$SOURCE_DIR' does not exist"
     exit 1
 fi
+
+# Compute absolute path for CodeUri to avoid relative path confusion
+SOURCE_DIR_ABS=$(cd "$SOURCE_DIR" && pwd)
 
 # Check if SAM template exists
 if [ ! -f "$TEMPLATE_FILE" ]; then
@@ -188,30 +206,9 @@ if ! aws sts get-caller-identity --profile "$AWS_PROFILE" &> /dev/null; then
     exit 1
 fi
 
-# Check for requirements.txt or package.json based on runtime
-if [[ $RUNTIME_ENVIRONMENT == python* ]]; then
-    if [ ! -f "$SOURCE_DIR/requirements.txt" ]; then
-        print_warning "No requirements.txt found in $SOURCE_DIR"
-        print_warning "Make sure your Python dependencies are properly specified"
-    fi
-    
-    # Check for handler file
-    if [ ! -f "$SOURCE_DIR/index.py" ] && [ ! -f "$SOURCE_DIR/handler.py" ] && [ ! -f "$SOURCE_DIR/main.py" ]; then
-        print_warning "No standard handler file (index.py, handler.py, main.py) found in $SOURCE_DIR"
-        print_warning "Make sure your handler function is properly defined"
-    fi
-elif [[ $RUNTIME_ENVIRONMENT == nodejs* ]]; then
-    if [ ! -f "$SOURCE_DIR/package.json" ]; then
-        print_warning "No package.json found in $SOURCE_DIR"
-        print_warning "Make sure your Node.js dependencies are properly specified"
-    fi
-    
-    # Check for handler file
-    if [ ! -f "$SOURCE_DIR/index.js" ] && [ ! -f "$SOURCE_DIR/handler.js" ]; then
-        print_warning "No standard handler file (index.js, handler.js) found in $SOURCE_DIR"
-        print_warning "Make sure your handler function is properly defined"
-    fi
-fi
+# Shared data bucket name (derived convention)
+SHARED_BUCKET="drbretto-ai-${ENVIRONMENT}-shared-data"
+print_status "Using shared data bucket: $SHARED_BUCKET"
 
 # Build the SAM application
 print_status "Building SAM application..."
@@ -234,6 +231,10 @@ sam deploy \
         RuntimeEnvironment="$RUNTIME_ENVIRONMENT" \
         MemorySize="$MEMORY_SIZE" \
         Timeout="$TIMEOUT" \
+        Environment="$ENVIRONMENT" \
+        SharedDataBucketName="$SHARED_BUCKET" \
+        ModuleCodeUri="$SOURCE_DIR_ABS" \
+        ModuleHandler="$HANDLER" \
     --capabilities CAPABILITY_IAM \
     --no-confirm-changeset \
     --profile "$AWS_PROFILE" \
@@ -260,24 +261,19 @@ FUNCTION_ARN=$(aws cloudformation describe-stacks \
     --profile "$AWS_PROFILE" \
     --region "$AWS_REGION")
 
-DATA_BUCKET=$(aws cloudformation describe-stacks \
-    --stack-name "$STACK_NAME" \
-    --query 'Stacks[0].Outputs[?OutputKey==`DataBucketName`].OutputValue' \
-    --output text \
-    --profile "$AWS_PROFILE" \
-    --region "$AWS_REGION")
-
 print_status "Deployment completed successfully!"
 echo ""
 echo "=== Deployment Summary ==="
 echo "Module Name: $MODULE_NAME"
 echo "Stack Name: $STACK_NAME"
+echo "Environment: $ENVIRONMENT"
 echo "Runtime: $RUNTIME_ENVIRONMENT"
 echo "Memory: ${MEMORY_SIZE}MB"
 echo "Timeout: ${TIMEOUT}s"
+echo "Handler: $HANDLER"
 echo "Function ARN: $FUNCTION_ARN"
 echo "API Endpoint: $API_ENDPOINT"
-echo "Data Bucket: $DATA_BUCKET"
+echo "Shared Data Bucket: $SHARED_BUCKET"
 echo ""
 print_status "Your module is now deployed and accessible via the API endpoint above"
 print_status "You can test the function using: sam local invoke --profile $AWS_PROFILE"
