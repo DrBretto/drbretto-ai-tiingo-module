@@ -1,4 +1,4 @@
-AWSTemplateFormatVersion: '2010-09-09'
+AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: SAM template for drbretto.ai IAM roles and policies
 
@@ -18,7 +18,7 @@ Resources:
     Properties:
       RoleName: !Sub drbretto-ai-${Environment}-lambda-base-role
       AssumeRolePolicyDocument:
-        Version: '2012-10-17'
+        Version: "2012-10-17"
         Statement:
           - Effect: Allow
             Principal:
@@ -29,7 +29,7 @@ Resources:
       Policies:
         - PolicyName: SharedResourceAccess
           PolicyDocument:
-            Version: '2012-10-17'
+            Version: "2012-10-17"
             Statement:
               - Effect: Allow
                 Action:
@@ -37,8 +37,8 @@ Resources:
                   - s3:PutObject
                   - s3:ListBucket
                 Resource:
-                  - !Sub arn:aws:s3:::drbretto-ai-${Environment}-shared-data
-                  - !Sub arn:aws:s3:::drbretto-ai-${Environment}-shared-data/*
+                  - !Sub arn:aws:s3:::drbretto-ai-${Environment}-datalake
+                  - !Sub arn:aws:s3:::drbretto-ai-${Environment}-datalake/*
 
   # Deployment role for CI/CD
   DeploymentRole:
@@ -46,7 +46,7 @@ Resources:
     Properties:
       RoleName: !Sub drbretto-ai-${Environment}-deployment-role
       AssumeRolePolicyDocument:
-        Version: '2012-10-17'
+        Version: "2012-10-17"
         Statement:
           - Effect: Allow
             Principal:
@@ -57,7 +57,7 @@ Resources:
       Policies:
         - PolicyName: DeploymentAccess
           PolicyDocument:
-            Version: '2012-10-17'
+            Version: "2012-10-17"
             Statement:
               - Effect: Allow
                 Action:
@@ -67,7 +67,7 @@ Resources:
                   - iam:PassRole
                   - cloudfront:*
                   - cloudwatch:*
-                Resource: '*'
+                Resource: "*"
 
   # Frontend deployment role
   FrontendDeploymentRole:
@@ -75,7 +75,7 @@ Resources:
     Properties:
       RoleName: !Sub drbretto-ai-${Environment}-frontend-deployment-role
       AssumeRolePolicyDocument:
-        Version: '2012-10-17'
+        Version: "2012-10-17"
         Statement:
           - Effect: Allow
             Principal:
@@ -84,13 +84,13 @@ Resources:
       Policies:
         - PolicyName: FrontendDeployment
           PolicyDocument:
-            Version: '2012-10-17'
+            Version: "2012-10-17"
             Statement:
               - Effect: Allow
                 Action:
                   - s3:*
                   - cloudfront:*
-                Resource: '*'
+                Resource: "*"
 
   # Module deployment role
   ModuleDeploymentRole:
@@ -98,7 +98,7 @@ Resources:
     Properties:
       RoleName: !Sub drbretto-ai-${Environment}-module-deployment-role
       AssumeRolePolicyDocument:
-        Version: '2012-10-17'
+        Version: "2012-10-17"
         Statement:
           - Effect: Allow
             Principal:
@@ -107,7 +107,7 @@ Resources:
       Policies:
         - PolicyName: ModuleDeployment
           PolicyDocument:
-            Version: '2012-10-17'
+            Version: "2012-10-17"
             Statement:
               - Effect: Allow
                 Action:
@@ -116,7 +116,7 @@ Resources:
                   - s3:*
                   - iam:PassRole
                   - cloudwatch:*
-                Resource: '*'
+                Resource: "*"
 
 Outputs:
   BaseLambdaRoleArn:

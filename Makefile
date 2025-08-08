@@ -71,15 +71,3 @@ build-static:
 deploy-s3-static:
 	@echo "Deploying static content to S3..."
 	aws s3 sync build/ s3://$(S3_BUCKET_NAME) --delete
-
-## sam-package: package AWS SAM application
-.PHONY: sam-package
-sam-package:
-	@echo "Packaging SAM application..."
-	sam package --template-file sam/template.yaml --output-template-file sam/packaged-template.yaml --s3-bucket $(SAM_S3_BUCKET)
-
-## sam-deploy: deploy AWS SAM application
-.PHONY: sam-deploy
-sam-deploy: sam-package
-	@echo "Deploying SAM application..."
-	sam deploy --template-file sam/packaged-template.yaml --stack-name $(SAM_STACK_NAME) --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM --region $(AWS_REGION)
