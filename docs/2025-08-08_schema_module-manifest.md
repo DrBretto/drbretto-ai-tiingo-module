@@ -12,6 +12,7 @@ Defines the JSON schema for a module’s `module.json` and the central registry 
 
 - `name` (string, kebab-case): module identifier, e.g., `sentiment-analyzer`
 - `version` (string, semver): `1.0.0`
+- `category` (string): `simulation` | `chart` | `ml-model` | `other`
 - `visibility` (string): `public` | `private`
 - `description` (string): short summary
 - `tags` (array<string>): e.g., `["nlp", "demo"]`
@@ -21,6 +22,7 @@ Defines the JSON schema for a module’s `module.json` and the central registry 
 - `componentBundleUrl` (string, optional): URL to load component bundle if `entry=component`
 - `s3Prefix` (string, optional): default prefix in the lake, e.g., `modules/sentiment-analyzer/`
 - `owner` (string, optional): who maintains it
+- `capabilities` (array<string>, optional): e.g., `["monitoring","controls","scheduler"]`
 
 ## Example `module.json`
 
@@ -28,13 +30,15 @@ Defines the JSON schema for a module’s `module.json` and the central registry 
 {
   "name": "sentiment-analyzer",
   "version": "1.0.0",
+  "category": "ml-model",
   "visibility": "private",
   "description": "Simple sentiment analysis demo",
   "tags": ["nlp", "demo"],
   "entry": "api",
   "apiBaseUrl": "https://abc123.execute-api.us-east-1.amazonaws.com/Prod/modules/sentiment-analyzer/",
   "s3Prefix": "modules/sentiment-analyzer/",
-  "owner": "drbretto"
+  "owner": "drbretto",
+  "capabilities": ["monitoring", "controls"]
 }
 ```
 
