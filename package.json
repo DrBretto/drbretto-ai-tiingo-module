@@ -1,0 +1,42 @@
+{
+  "name": "drbretto-ai-template",
+  "version": "1.0.0",
+  "description": "A foundational template for drbretto.ai projects, including React frontends and AI/ML modules.",
+  "author": "drbretto",
+  "license": "MIT",
+  "scripts": {
+    "test": "if [ \"${npm_config_skiptests}\" != \"true\" ]; then jest; fi",
+    "build-static": "echo 'Build static content here (e.g., React build)'",
+    "deploy-s3-static": "echo 'Deploy static content to S3 here (e.g., aws s3 sync build/ s3://your-bucket-name)'",
+    "prepare": "husky install"
+  },
+  "devDependencies": {
+    "eslint": "^9.30.1",
+    "eslint-config-prettier": "^10.1.5",
+    "husky": "^9.1.7",
+    "jest": "^30.0.4",
+    "lint-staged": "^16.1.2",
+    "prettier": "^3.6.2"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-scripts": "^5.0.1"
+  },
+  "lint-staged": {
+    "**/*.{js,jsx,ts,tsx}": [
+      "prettier --write",
+      "eslint --fix"
+    ],
+    "**/*.py": [
+      "black",
+      "flake8"
+    ],
+    "**/*.java": [
+      "google-java-format"
+    ],
+    "**/*.{json,md,yml}": [
+      "prettier --write"
+    ]
+  }
+}

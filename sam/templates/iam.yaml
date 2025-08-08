@@ -1,0 +1,136 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: SAM template for drbretto.ai IAM roles and policies
+
+Parameters:
+  Environment:
+    Type: String
+    Description: Environment name (e.g., dev, prod)
+    Default: dev
+    AllowedValues:
+      - dev
+      - prod
+
+Resources:
+  # Base role for Lambda functions
+  BaseLambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub drbretto-ai-${Environment}-lambda-base-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: SharedResourceAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:ListBucket
+                Resource:
+                  - !Sub arn:aws:s3:::drbretto-ai-${Environment}-shared-data
+                  - !Sub arn:aws:s3:::drbretto-ai-${Environment}-shared-data/*
+
+  # Deployment role for CI/CD
+  DeploymentRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub drbretto-ai-${Environment}-deployment-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AWSCloudFormationFullAccess
+      Policies:
+        - PolicyName: DeploymentAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:*
+                  - lambda:*
+                  - apigateway:*
+                  - iam:PassRole
+                  - cloudfront:*
+                  - cloudwatch:*
+                Resource: '*'
+
+  # Frontend deployment role
+  FrontendDeploymentRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub drbretto-ai-${Environment}-frontend-deployment-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: FrontendDeployment
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:*
+                  - cloudfront:*
+                Resource: '*'
+
+  # Module deployment role
+  ModuleDeploymentRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub drbretto-ai-${Environment}-module-deployment-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudformation.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ModuleDeployment
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - lambda:*
+                  - apigateway:*
+                  - s3:*
+                  - iam:PassRole
+                  - cloudwatch:*
+                Resource: '*'
+
+Outputs:
+  BaseLambdaRoleArn:
+    Description: ARN of the base Lambda execution role
+    Value: !GetAtt BaseLambdaRole.Arn
+
+  DeploymentRoleArn:
+    Description: ARN of the deployment role
+    Value: !GetAtt DeploymentRole.Arn
+
+  FrontendDeploymentRoleArn:
+    Description: ARN of the frontend deployment role
+    Value: !GetAtt FrontendDeploymentRole.Arn
+
+  ModuleDeploymentRoleArn:
+    Description: ARN of the module deployment role
+    Value: !GetAtt ModuleDeploymentRole.Arn

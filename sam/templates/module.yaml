@@ -1,0 +1,90 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: SAM template for drbretto.ai module deployment
+
+Parameters:
+  ModuleName:
+    Type: String
+    Description: Name of the AI/ML module
+  
+  RuntimeEnvironment:
+    Type: String
+    Description: Runtime environment for the module
+    Default: python3.9
+    AllowedValues:
+      - python3.8
+      - python3.9
+      - python3.10
+      - nodejs18.x
+      - nodejs20.x
+
+  MemorySize:
+    Type: Number
+    Description: Memory allocation for the Lambda function (MB)
+    Default: 1024
+    AllowedValues: [128, 256, 512, 1024, 2048, 3072, 4096, 5120, 6144, 7168, 8192, 9216, 10240]
+
+  Timeout:
+    Type: Number
+    Description: Function timeout in seconds
+    Default: 30
+    MaxValue: 900
+
+Resources:
+  # Lambda function for the module
+  ModuleFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub drbretto-ai-${ModuleName}
+      Runtime: !Ref RuntimeEnvironment
+      Handler: index.handler
+      CodeUri: ../src/
+      MemorySize: !Ref MemorySize
+      Timeout: !Ref Timeout
+      Environment:
+        Variables:
+          MODULE_NAME: !Ref ModuleName
+      Events:
+        ApiEvent:
+          Type: Api
+          Properties:
+            Path: /{proxy+}
+            Method: ANY
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Sub drbretto-ai-${ModuleName}-data
+        - CloudWatchLogsFullAccess
+
+  # S3 bucket for module data and artifacts
+  ModuleDataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub drbretto-ai-${ModuleName}-data
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: DeleteOldVersions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 90
+
+  # CloudWatch Log Group
+  ModuleLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/drbretto-ai-${ModuleName}
+      RetentionInDays: 30
+
+Outputs:
+  ApiEndpoint:
+    Description: API Gateway endpoint URL
+    Value: !Sub https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/
+
+  FunctionArn:
+    Description: ARN of the Lambda function
+    Value: !GetAtt ModuleFunction.Arn
+
+  DataBucketName:
+    Description: Name of the S3 bucket for module data
+    Value: !Ref ModuleDataBucket

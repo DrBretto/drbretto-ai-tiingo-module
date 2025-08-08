@@ -1,0 +1,115 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: SAM template for drbretto.ai shared storage resources
+
+Parameters:
+  Environment:
+    Type: String
+    Description: Environment name (e.g., dev, prod)
+    Default: dev
+    AllowedValues:
+      - dev
+      - prod
+
+Resources:
+  # Shared data bucket for all projects
+  SharedDataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub drbretto-ai-${Environment}-shared-data
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: ArchiveOldData
+            Status: Enabled
+            Transitions:
+              - TransitionInDays: 90
+                StorageClass: INTELLIGENT_TIERING
+          - Id: DeleteOldVersions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 90
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  # Artifacts bucket for build outputs
+  ArtifactsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub drbretto-ai-${Environment}-artifacts
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: DeleteOldArtifacts
+            Status: Enabled
+            ExpirationInDays: 30
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 7
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  # Logs bucket for application logs
+  LogsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub drbretto-ai-${Environment}-logs
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: DeleteOldLogs
+            Status: Enabled
+            ExpirationInDays: 90
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  # Bucket policy for logs bucket to allow log delivery
+  LogsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref LogsBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowLogDelivery
+            Effect: Allow
+            Principal:
+              Service: logging.s3.amazonaws.com
+            Action: s3:PutObject
+            Resource: !Sub ${LogsBucket.Arn}/*
+
+Outputs:
+  SharedDataBucketName:
+    Description: Name of the shared data bucket
+    Value: !Ref SharedDataBucket
+
+  SharedDataBucketArn:
+    Description: ARN of the shared data bucket
+    Value: !GetAtt SharedDataBucket.Arn
+
+  ArtifactsBucketName:
+    Description: Name of the artifacts bucket
+    Value: !Ref ArtifactsBucket
+
+  ArtifactsBucketArn:
+    Description: ARN of the artifacts bucket
+    Value: !GetAtt ArtifactsBucket.Arn
+
+  LogsBucketName:
+    Description: Name of the logs bucket
+    Value: !Ref LogsBucket
+
+  LogsBucketArn:
+    Description: ARN of the logs bucket
+    Value: !GetAtt LogsBucket.Arn

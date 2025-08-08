@@ -1,0 +1,271 @@
+name: Hotel Planner CI/CD Pipeline
+
+on:
+  # Trigger on pushes to any branch
+  push:
+    branches:
+      - "**"
+
+  # Allow manual triggers with environment selection
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target deployment environment"
+        required: true
+        default: "stage"
+        type: choice
+        options:
+          - stage
+          - prod
+
+# Environment variables used across jobs
+env:
+  ## GITHUB DEPLOYMENT VALUES ##
+  GH_ENV: ${{ github.event.inputs.environment || (github.ref_name == 'main' && 'prod' || github.ref_name == 'stage' && 'stage' || 'dev') }}
+
+  ## AWS DEPLOYMENT VALUES ##
+  AWS_DEPLOYMENT_ARN: "arn:aws:iam::${{ vars.AWS_DEFAULT_ACCOUNT_ID }}:role/${{ vars.AWS_DEFAULT_ROLE_NAME }}"
+  AWS_STACK_SET_ADMIN_ARN: ${{ secrets.AWS_STACK_SET_ADMIN_ARN }}
+  AWS_DEFAULT_ACCOUNT_ID: ${{ vars.AWS_DEFAULT_ACCOUNT_ID }}
+  AWS_DEFAULT_REGION: ${{ vars.AWS_DEFAULT_REGION }}
+  AWS_TARGET_ACCOUNTS: ${{ vars.AWS_TARGET_ACCOUNTS }}
+  AWS_TARGET_REGIONS: ${{ vars.AWS_TARGET_REGIONS }}
+
+  ## DEPLOYMENT PIPELINE FLAGS ##
+  BUILD_PRE_SCRIPT: false
+  BUILD_ECR_IMAGE: false
+  BUILD_CLOUD_FORMATION: true
+  BUILD_POST_SCRIPT: false
+  BUILD_EXECUTE_TESTS: false
+
+  ## DEPLOY_CLOUDFORMATION | CLOUDFORMATION VALUES ##
+  CLFM_STACK_SET_NAME: "hotel-planner-deployment-utilities-stack-set"
+
+  ## BUILD_IMAGE | ECR REPOSITORY VALUES ##
+  # ECR_NAMESPACE: hotelplanner
+  # ECR_EXECUTABLE: deployment-utilities
+
+## REQUIRED PERMISSIONS FOR OIDC AUTHENTICATION ##
+permissions:
+  id-token: write # Required for AWS OIDC auth
+  contents: read # Required for checkout
+  actions: read # Required for Slack notifications
+  pull-requests: write # Required for Pull Request creation
+
+jobs:
+  ## QUALITY_CHECKS | NODE.JS ##
+  nodejs-checks:
+    name: "Quality Checks: NodeJS"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Run Prettier Formatter Check
+        run: npx prettier --check "**/*.{js,jsx,ts,tsx}"
+
+      - name: Run ESLint
+        run: npx eslint "**/*.{js,jsx,ts,tsx}"
+
+  ## QUALITY_CHECKS | PYTHON ##
+  python-checks:
+    name: "Quality Checks: Python"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python Environment
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install Dependencies
+        run: |
+          pip install -r requirements/requirements-dev.txt
+
+      - name: Run Linter
+        run: |
+          black --check .
+          flake8 .
+
+  ## PULL_REQUEST | CREATE PULL REQUEST ##
+  pull-request:
+    name: Create Pull Request
+    runs-on: ubuntu-latest
+    needs: [nodejs-checks, python-checks]
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - if: github.ref_name == 'stage'
+        name: Pull Request - Stage to Main
+        uses: repo-sync/pull-request@v2
+        with:
+          destination_branch: "main"
+
+  ## MAIN CI/CD PIPELINE ##
+  build-and-deploy:
+    name: Build and Deploy
+    runs-on: ubuntu-latest
+    needs: [nodejs-checks, python-checks]
+    if: github.ref_name == 'main' || github.ref_name == 'stage'
+    environment: ${{ github.event.inputs.environment || (github.ref_name == 'main' && 'prod' || github.ref_name == 'stage' && 'stage' || 'dev') }}
+    steps:
+      ## SEND SLACK NOTIFICATION FOR DEPLOYMENT KICKOFF ON PRODUCTION ##
+      - name: Notify Slack - Deployment Started
+        if: github.ref_name == 'main'
+        uses: slackapi/slack-github-action@v1.24.0
+        with:
+          payload: |
+            {
+              "text": ":rocket: *Deployment started* :rocket:\n>Repository: `${{ github.repository }}`\n>Branch: `${{ github.ref_name }}`\n>Triggered by: `${{ github.actor }}`"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+      ## GENERATE BUILD START TIME TIMESTAMP ##
+      - name: Generate Build Start Time Timestamp
+        id: GH_BUILD_START_TIME
+        run: echo "GH_BUILD_START_TIME=$(date +%s)" >> $GITHUB_ENV
+
+      ## CHECKOUT REPOSITORY ##
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      ## SETUP NODE.JS ENVIRONMENT ##
+      - name: Setup Node.js Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      ## MAKE SCRIPT EXECUTABLE ##
+      - name: Make Scripts Executable
+        run: |
+          chmod +x ./cloudformation/scripts/*.sh
+          ls -la ./cloudformation/scripts/
+
+      ## CONFIGURE AWS CREDENTIALS ##
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_DEPLOYMENT_ARN }}
+          aws-region: ${{ env.AWS_DEFAULT_REGION }}
+
+      ## BUILD_ECR_IMAGE | BUILD ECR CONTAINER IMAGE ##
+      - name: Generate Timestamp
+        if: ${{ env.BUILD_ECR_IMAGE == 'true' }}
+        id: timestamp
+        run: |
+          echo "TIMESTAMP=$(date +'%Y%m%d%H%M%S')" >> $GITHUB_ENV
+          echo $TIMESTAMP > /tmp/docker_timestamp
+
+      - name: Build ECR Container Image
+        if: ${{ env.BUILD_ECR_IMAGE == 'true' }}
+        id: build
+        env:
+          AWS_ECR_REPO: ${{ env.ECR_NAMESPACE }}/${{ env.ECR_EXECUTABLE }}
+          AWS_ECR_URL: ${{ env.AWS_DEFAULT_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_DEFAULT_REGION }}.amazonaws.com/${{ env.ECR_NAMESPACE }}/${{ env.ECR_EXECUTABLE }}
+          COMMIT_HASH: ${{ github.sha }}
+        run: |
+          make build-and-push
+          SHORT_HASH=$(git rev-parse --short HEAD)
+          echo "image_tag=main-${TIMESTAMP}-${SHORT_HASH}" >> $GITHUB_ENV
+
+      ## EXECUTE PRE-SCRIPT ##
+      - name: Execute Pre-Script
+        if: ${{ env.BUILD_PRE_SCRIPT == 'true' }}
+        run: ./cloudformation/scripts/pre-script.sh
+        env:
+          BUILD_PRE_SCRIPT: ${{ env.BUILD_PRE_SCRIPT }}
+
+      ## BUILD_CLOUD_FORMATION | BUILD CLOUDFORMATION STACKSET ##
+      - name: Install Project Dependencies
+        if: ${{ env.BUILD_CLOUD_FORMATION == 'true' }}
+        run: npm ci
+
+      - name: Deploy CloudFormation StackSet
+        if: ${{ env.BUILD_CLOUD_FORMATION == 'true' }}
+        run: npm run deploy
+        env:
+          npm_package_config_env: ${{ github.event.inputs.environment || (github.ref_name == 'main' && 'prod' || github.ref_name == 'stage' && 'stage' || 'dev') }}
+          npm_package_config_accounts: ${{ env.AWS_TARGET_ACCOUNTS }}
+          npm_package_config_regions: ${{ env.AWS_TARGET_REGIONS }}
+          IMAGE_TAG: ${{ env.BUILD_ECR_IMAGE == 'true' && env.IMAGE_TAG || 'undefined' }}
+
+      ## EXECUTE POST-SCRIPT ##
+      - name: Execute Post-Script
+        if: ${{ env.BUILD_POST_SCRIPT == 'true' }}
+        run: ./cloudformation/scripts/post-script.sh
+        env:
+          BUILD_POST_SCRIPT: ${{ env.BUILD_POST_SCRIPT }}
+
+      ## EXECUTE TESTS ##
+      - name: Execute Tests
+        if: ${{ env.BUILD_EXECUTE_TESTS == 'true' }}
+        run: npm test
+        env:
+          npm_config_skiptests: ${{ github.event.inputs.environment == 'prod' && 'false' || 'true' }}
+
+      ## SEND SLACK NOTIFICATION FOR DEPLOYMENT RESULT ON PRODUCTION ##
+      - name: Notify Slack - Deployment Result
+        if: always() && github.ref_name == 'main'
+        uses: slackapi/slack-github-action@v1.24.0
+        with:
+          payload: |
+            {
+              "text": "${{ job.status == 'success' && ':white_check_mark:' || job.status == 'failure' && ':x:' || ':warning:' }} *Deployment ${{ job.status }}* ${{ job.status == 'success' && ':white_check_mark:' || job.status == 'failure' && ':x:' || ':warning:' }}\n>Repository: `${{ github.repository }}`\n>Branch: `${{ github.ref_name }}`\n>Triggered by: `${{ github.actor }}`"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+  ## RELEASE | CUT RELEASE ##
+  release:
+    needs: build-and-deploy
+    name: Cut Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    if: github.ref_name == 'main' && success()
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Get Version from package.json
+        id: version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Read Release Notes
+        id: release-notes
+        run: |
+          NOTES=$(cat ./docs/release.txt)
+          echo "notes<<EOF" >> $GITHUB_OUTPUT
+          echo "$NOTES" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: Release v${{ steps.version.outputs.version }}
+          body: ${{ steps.release-notes.outputs.notes }}
+          draft: false
+          prerelease: false
+          token: ${{ github.token }}

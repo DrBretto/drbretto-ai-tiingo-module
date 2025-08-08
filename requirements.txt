@@ -1,0 +1,6 @@
+# Common HTTP Requests
+requests>=2.28.0
+
+# Common Data Science Libraries
+numpy>=1.26.0
+pandas>=2.2.0
