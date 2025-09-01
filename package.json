@@ -33,7 +33,6 @@
       "eslint --fix"
     ],
     "**/*.py": [
-      "black",
       "flake8"
     ],
     "**/*.java": [
